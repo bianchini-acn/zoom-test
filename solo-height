@@ -1,0 +1,462 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Zoom Test — Viewport Detector</title>
+  <style>
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── MEDIA QUERY DI ZOOM ── */
+
+    /* Caso A — Altezza molto compressa (≤ 700px) */
+    @media (min-width: 1200px) and (max-height: 700px) {
+      body { zoom: 0.85; }
+    }
+
+    /* Caso B — Altezza moderatamente compressa (701px–850px) */
+    @media (min-width: 1200px) and (min-height: 701px) and (max-height: 850px) {
+      body { zoom: 0.9; }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f4f8;
+      padding: 24px;
+      padding-top: 76px;
+    }
+
+    /* ── STATUS BAR ── */
+    .status-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 52px;
+      background: #0A2646;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 9999;
+      font-size: 13px;
+      color: white;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .status-bar .val  { font-family: monospace; font-weight: 700; }
+    .status-bar .sep  { opacity: 0.3; }
+    .zoom-badge {
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 12px;
+      background: #1A7A3C;
+      color: white;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .zoom-badge.caso-a { background: #C0392B; }
+    .zoom-badge.caso-b { background: #F5A623; color: #333; }
+
+    /* ── LAYOUT ── */
+    .page { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+    /* ── INDICATORE STATO ── */
+    .indicator {
+      border-radius: 10px;
+      padding: 16px 20px;
+      border: 2px solid transparent;
+      transition: all 0.3s;
+    }
+    .indicator.ok     { background: #EFFAEB; border-color: #1A7A3C; }
+    .indicator.caso-a { background: #FFEBEB; border-color: #C0392B; }
+    .indicator.caso-b { background: #FFF3D6; border-color: #F5A623; }
+    .indicator h2 { font-size: 17px; }
+    .indicator p  { font-size: 13px; opacity: 0.8; margin-top: 4px; }
+
+    /* ── VIEWPORT DETECTOR CARD ── */
+    .card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      padding: 28px;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0A2646;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .live-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #1A7A3C;
+      animation: pulse 1.5s infinite;
+      flex-shrink: 0;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .metric {
+      background: #EFFAEB;
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .metric.dark { background: #0A2646; }
+    .metric-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #666;
+      margin-bottom: 2px;
+    }
+    .metric.dark .metric-label { color: #90EE90; }
+    .metric-value { font-size: 20px; font-weight: 700; color: #0A2646; }
+    .metric.dark .metric-value { color: white; }
+    .metric-unit { font-size: 12px; font-weight: 400; color: #888; }
+    .metric.dark .metric-unit { color: #90EE90; }
+
+    .divider { height: 1px; background: #eee; margin: 14px 0; }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      font-size: 13px;
+      border-bottom: 1px solid #f5f5f5;
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-row .lbl { color: #888; }
+    .info-row .val { font-weight: 600; color: #0A2646; font-family: monospace; font-size: 12px; }
+
+    .copy-btn {
+      width: 100%;
+      margin-top: 18px;
+      padding: 12px;
+      background: #0A2646;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .copy-btn:hover   { background: #1a3a5c; }
+    .copy-btn.copied  { background: #1A7A3C; }
+
+    .mac-note {
+      margin-top: 10px;
+      padding: 9px 12px;
+      background: #EFFAEB;
+      border-radius: 8px;
+      font-size: 11px;
+      color: #1A7A3C;
+      line-height: 1.5;
+      display: none;
+    }
+
+    /* ── TABELLA MEDIA QUERY ── */
+    .mq-table {
+      background: white;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    }
+    .mq-table table { width: 100%; border-collapse: collapse; }
+    .mq-table th {
+      background: #0A2646;
+      color: white;
+      padding: 11px 14px;
+      text-align: left;
+      font-size: 12px;
+    }
+    .mq-table td {
+      padding: 11px 14px;
+      font-size: 12px;
+      border-bottom: 1px solid #f0f0f0;
+      font-family: monospace;
+    }
+    .mq-table tr:last-child td { border-bottom: none; }
+    .mq-table tr.active-a td { background: #FFEBEB; font-weight: 700; color: #C0392B; }
+    .mq-table tr.active-b td { background: #FFF3D6; font-weight: 700; color: #F5A623; }
+
+  </style>
+</head>
+<body>
+
+  <!-- STATUS BAR -->
+  <div class="status-bar">
+    <span>
+      innerWidth: <span class="val" id="sw">—</span>px
+      <span class="sep">|</span>
+      innerHeight: <span class="val" id="sh">—</span>px
+      <span class="sep">|</span>
+      BP: <span class="val" id="bp">—</span>
+      <span class="sep">|</span>
+      Zoom: <span class="val" id="zoom-val">—</span>
+    </span>
+    <span class="zoom-badge" id="zoom-badge">Caricamento...</span>
+  </div>
+
+  <div class="page">
+
+    <!-- INDICATORE STATO -->
+    <div class="indicator ok" id="indicator">
+      <h2 id="ind-title">✅ Nessuno zoom attivo</h2>
+      <p id="ind-desc">La viewport attuale non rientra in nessuna media query di correzione.</p>
+    </div>
+
+    <!-- VIEWPORT DETECTOR -->
+    <div class="card">
+      <div class="card-title">
+        <div class="live-dot"></div>
+        Viewport Detector — aggiornamento in tempo reale
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric dark">
+          <div class="metric-label">Scaling OS</div>
+          <div class="metric-value" id="scaling">—</div>
+        </div>
+        <div class="metric dark">
+          <div class="metric-label">Breakpoint</div>
+          <div class="metric-value" id="bp2" style="font-size:18px">—</div>
+        </div>
+        <div class="metric dark">
+          <div class="metric-label">Zoom applicato</div>
+          <div class="metric-value" id="zoom2" style="font-size:18px">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Inner Width</div>
+          <div class="metric-value" id="iw">—<span class="metric-unit"> px</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Inner Height</div>
+          <div class="metric-value" id="ih">—<span class="metric-unit"> px</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Pixel Ratio</div>
+          <div class="metric-value" id="dpr2">—</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="info-row">
+        <span class="lbl">Outer Width / Height</span>
+        <span class="val" id="outer">—</span>
+      </div>
+      <div class="info-row">
+        <span class="lbl">Risoluzione fisica schermo</span>
+        <span class="val" id="screen-res">—</span>
+      </div>
+      <div class="info-row">
+        <span class="lbl">Sistema Operativo</span>
+        <span class="val" id="os">—</span>
+      </div>
+      <div class="info-row">
+        <span class="lbl">Browser</span>
+        <span class="val" id="browser">—</span>
+      </div>
+      <div class="info-row">
+        <span class="lbl">Problema scaling rilevato</span>
+        <span class="val" id="problem">—</span>
+      </div>
+
+      <div class="mac-note" id="macNote">
+        ℹ️  Su Mac il DPR elevato (Retina) è gestito internamente da macOS — nessun problema CSS.
+      </div>
+
+      <button class="copy-btn" id="copyBtn" onclick="copyResults()">
+        📋 Copia risultati da inviare al team FE
+      </button>
+    </div>
+
+    <!-- TABELLA MEDIA QUERY -->
+    <div class="mq-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Caso</th>
+            <th>min-width</th>
+            <th>min-height</th>
+            <th>max-height</th>
+            <th>Zoom</th>
+            <th>Stato attuale</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr id="row-a">
+            <td>🔴 Caso A</td>
+            <td>1200px</td>
+            <td>—</td>
+            <td>700px</td>
+            <td>0.85</td>
+            <td id="status-a">—</td>
+          </tr>
+          <tr id="row-b">
+            <td>🟡 Caso B</td>
+            <td>1200px</td>
+            <td>701px</td>
+            <td>850px</td>
+            <td>0.9</td>
+            <td id="status-b">—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <script>
+    function getOS() {
+      const ua = navigator.userAgent;
+      if (ua.includes('Windows')) return 'Windows';
+      if (ua.includes('Mac'))     return 'macOS';
+      if (ua.includes('Linux'))   return 'Linux';
+      return 'Sconosciuto';
+    }
+    function getBrowser() {
+      const ua = navigator.userAgent;
+      if (ua.includes('Edg'))     return 'Microsoft Edge';
+      if (ua.includes('Chrome'))  return 'Google Chrome';
+      if (ua.includes('Firefox')) return 'Mozilla Firefox';
+      if (ua.includes('Safari'))  return 'Safari';
+      return 'Sconosciuto';
+    }
+    function getBreakpoint(w) {
+      if (w >= 1400) return 'XXL';
+      if (w >= 1200) return 'XL';
+      if (w >= 992)  return 'LG';
+      if (w >= 768)  return 'MD';
+      if (w >= 576)  return 'SM';
+      return 'XS';
+    }
+    function getProblem(dpr, iw, ih, os) {
+      if (os === 'macOS') return '✅ Nessuno — Retina gestito da macOS';
+      if (dpr === 1)      return '✅ Nessuno rilevato';
+      const bp = getBreakpoint(iw);
+      if ((bp === 'XL' || bp === 'LG') && ih <= 700) return '🔴 Layout errato (XL) + altezza compressa';
+      if (ih <= 800) return '🟡 Altezza compressa';
+      if (dpr >= 1.5) return '⚠️ Scaling alto — verificare visivamente';
+      return '🟡 Scaling attivo — monitorare';
+    }
+
+    function update() {
+      const w   = window.innerWidth;
+      const h   = window.innerHeight;
+      const ow  = window.outerWidth;
+      const oh  = window.outerHeight;
+      const dpr = window.devicePixelRatio;
+      const os  = getOS();
+      const br  = getBrowser();
+      const bp  = getBreakpoint(w);
+      const casoA = w >= 1200 && h <= 700;
+      const casoB = w >= 1200 && h >= 701 && h <= 850;
+      const zoom  = casoA ? '0.85' : casoB ? '0.9' : '1 (nessuno)';
+
+      // Status bar
+      document.getElementById('sw').textContent       = w;
+      document.getElementById('sh').textContent       = h;
+      document.getElementById('bp').textContent       = bp;
+      document.getElementById('zoom-val').textContent = zoom;
+
+      // Badge
+      const badge = document.getElementById('zoom-badge');
+      if (casoA)      { badge.textContent = '🔴 Caso A — zoom 0.85'; badge.className = 'zoom-badge caso-a'; }
+      else if (casoB) { badge.textContent = '🟡 Caso B — zoom 0.9';  badge.className = 'zoom-badge caso-b'; }
+      else            { badge.textContent = '✅ Nessuno zoom';        badge.className = 'zoom-badge'; }
+
+      // Indicatore
+      const ind = document.getElementById('indicator');
+      if (casoA) {
+        ind.className = 'indicator caso-a';
+        document.getElementById('ind-title').textContent = '🔴 CASO A attivo — zoom: 0.85';
+        document.getElementById('ind-desc').textContent  = `Viewport ${w}×${h}px · BP XL · Schermo piccolo con scaling 150% · Layout ridotto del 15%`;
+      } else if (casoB) {
+        ind.className = 'indicator caso-b';
+        document.getElementById('ind-title').textContent = '🟡 CASO B attivo — zoom: 0.9';
+        document.getElementById('ind-desc').textContent  = `Viewport ${w}×${h}px · BP XXL · Schermo medio con scaling 125–250% · Layout ridotto del 10%`;
+      } else {
+        ind.className = 'indicator ok';
+        document.getElementById('ind-title').textContent = '✅ Nessuno zoom attivo';
+        document.getElementById('ind-desc').textContent  = `Viewport ${w}×${h}px · BP ${bp} · Nessuna media query di correzione attiva`;
+      }
+
+      // Detector
+      document.getElementById('scaling').textContent    = Math.round(dpr * 100) + '%';
+      document.getElementById('bp2').textContent        = bp;
+      document.getElementById('zoom2').textContent      = zoom;
+      document.getElementById('iw').innerHTML           = w + '<span class="metric-unit"> px</span>';
+      document.getElementById('ih').innerHTML           = h + '<span class="metric-unit"> px</span>';
+      document.getElementById('dpr2').textContent       = dpr;
+      document.getElementById('outer').textContent      = ow + ' × ' + oh + ' px';
+      document.getElementById('screen-res').textContent = screen.width + ' × ' + screen.height + ' px';
+      document.getElementById('os').textContent         = os;
+      document.getElementById('browser').textContent    = br;
+      document.getElementById('problem').textContent    = getProblem(dpr, w, h, os);
+      document.getElementById('macNote').style.display  = (os === 'macOS' && dpr > 1) ? 'block' : 'none';
+
+      // Tabella
+      document.getElementById('row-a').className       = casoA ? 'active-a' : '';
+      document.getElementById('row-b').className       = casoB ? 'active-b' : '';
+      document.getElementById('status-a').textContent  = casoA ? '✅ ATTIVA' : `— w=${w}px h=${h}px`;
+      document.getElementById('status-b').textContent  = casoB ? '✅ ATTIVA' : `— w=${w}px h=${h}px`;
+    }
+
+    function copyResults() {
+      const w = window.innerWidth, h = window.innerHeight;
+      const dpr = window.devicePixelRatio;
+      const casoA = w >= 1200 && h <= 700;
+      const casoB = w >= 1200 && h >= 701 && h <= 850;
+      const os = getOS();
+
+      const text =
+`=== VIEWPORT DETECTOR — Risultati ===
+Data/ora:          ${new Date().toLocaleString('it-IT')}
+Sistema Operativo: ${os}
+Browser:           ${getBrowser()}
+Scaling OS:        ${Math.round(dpr * 100)}%
+Device Pixel Ratio:${dpr}
+
+Dimensioni finestra:
+  innerWidth:      ${w}px
+  innerHeight:     ${h}px
+  outerWidth:      ${window.outerWidth}px
+  outerHeight:     ${window.outerHeight}px
+
+Risoluzione fisica schermo: ${screen.width} × ${screen.height}px
+Breakpoint Bootstrap attivo: ${getBreakpoint(w)}
+Zoom applicato: ${casoA ? '0.85 (Caso A)' : casoB ? '0.9 (Caso B)' : 'nessuno'}
+Problema rilevato: ${getProblem(dpr, w, h, os)}
+=====================================`;
+
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById('copyBtn');
+        btn.textContent = '✅ Copiato! Incollalo nella chat o nella mail';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = '📋 Copia risultati da inviare al team FE';
+          btn.classList.remove('copied');
+        }, 3000);
+      });
+    }
+
+    update();
+    window.addEventListener('resize', update);
+  </script>
+
+</body>
+</html>
